@@ -29,10 +29,13 @@ describe("ApplicationCard", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { name: "Lumail" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Lumail / Start" })).toBeInTheDocument()
     expect(screen.getByText("lumail.io")).toBeInTheDocument()
-    expect(screen.getByText(/Start · :3013 · port3013.mlvcdn.com/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "https://port3013.mlvcdn.com/")
+    expect(screen.getByText(":3013")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open Lumail Start on port 3013" })).toHaveAttribute(
+      "href",
+      "https://port3013.mlvcdn.com/",
+    )
     expect(document.querySelector("img")).toHaveAttribute("src", "/api/applications/srv_start/icon")
   })
 })

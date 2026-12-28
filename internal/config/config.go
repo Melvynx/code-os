@@ -37,19 +37,20 @@ type Skills struct {
 }
 
 type Config struct {
-	Version         int        `json:"version"`
-	EnvironmentName string     `json:"environmentName"`
-	EnvironmentType string     `json:"environmentType"`
-	Address         string     `json:"address"`
-	ProjectsRoots   []string   `json:"projectsRoots"`
-	ScreenshotsRoot string     `json:"screenshotsRoot"`
-	FilesRoot       string     `json:"filesRoot"`
-	DataDir         string     `json:"dataDir"`
-	PortlyBinary    string     `json:"portlyBinary"`
-	PublicPortHost  string     `json:"publicPortHost,omitempty"`
-	Cloudflare      Cloudflare `json:"cloudflare"`
-	Auth            Auth       `json:"auth,omitempty"`
-	Skills          Skills     `json:"skills,omitempty"`
+	AppCleanup      *AppCleanup `json:"appCleanup,omitempty"`
+	Version         int         `json:"version"`
+	EnvironmentName string      `json:"environmentName"`
+	EnvironmentType string      `json:"environmentType"`
+	Address         string      `json:"address"`
+	ProjectsRoots   []string    `json:"projectsRoots"`
+	ScreenshotsRoot string      `json:"screenshotsRoot"`
+	FilesRoot       string      `json:"filesRoot"`
+	DataDir         string      `json:"dataDir"`
+	PortlyBinary    string      `json:"portlyBinary"`
+	PublicPortHost  string      `json:"publicPortHost,omitempty"`
+	Cloudflare      Cloudflare  `json:"cloudflare"`
+	Auth            Auth        `json:"auth,omitempty"`
+	Skills          Skills      `json:"skills,omitempty"`
 }
 
 func DefaultPath() (string, error) {
@@ -140,6 +141,11 @@ func Save(path string, cfg Config) error {
 
 func (cfg Config) Validate() error {
 	var problems []string
+	if cfg.AppCleanup != nil {
+		if err := cfg.AppCleanup.validate(); err != nil {
+			problems = append(problems, "appCleanup: "+err.Error())
+		}
+	}
 	if cfg.Version != 1 {
 		problems = append(problems, "version must be 1")
 	}

@@ -1,12 +1,29 @@
 import { describe, expect, it } from "vitest"
 
-import { formatBytes, formatRelativeTime, getChangeCount, matchesQuery } from "./format"
+import {
+  formatBytes,
+  formatFreeSpace,
+  formatChangeCount,
+  formatCount,
+  formatRelativeTime,
+  getChangeCount,
+  matchesQuery,
+} from "./format"
 
 describe("dashboard formatters", () => {
+  it("pluralizes counts", () => {
+    expect(formatChangeCount(1)).toBe("1 change")
+    expect(formatChangeCount(15)).toBe("15 changes")
+    expect(formatCount(1, "worktree")).toBe("1 worktree")
+    expect(formatCount(0, "subproject")).toBe("0 subprojects")
+  })
+
   it("formats bytes with an appropriate unit", () => {
+    expect(formatFreeSpace(0)).toBe("0 B")
+    expect(formatFreeSpace(1_073_741_824)).toBe("1.0 GiB")
     expect(formatBytes(0)).toBe("—")
-    expect(formatBytes(1_024)).toBe("1 KB")
-    expect(formatBytes(1_610_612_736)).toBe("1.5 GB")
+    expect(formatBytes(1_024)).toBe("1 KiB")
+    expect(formatBytes(1_610_612_736)).toBe("1.5 GiB")
   })
 
   it("formats elapsed time", () => {

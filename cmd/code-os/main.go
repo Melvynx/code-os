@@ -64,6 +64,8 @@ func run(arguments []string) error {
 		return cloudflareCommand(arguments[1:])
 	case "service":
 		return serviceCommand(arguments[1:])
+	case "cleanup":
+		return cleanup(arguments[1:])
 	case "skills-sync":
 		return skillsSync(arguments[1:])
 	case "version", "--version", "-v":
@@ -88,6 +90,7 @@ Usage:
   code-os doctor      Check the environment
   code-os cloudflare  Print the tunnel ingress configuration
   code-os service     Install or inspect the user service
+  code-os cleanup     Preview idle development apps, --apply to stop them
   code-os skills-sync Synchronize the configured private skills repository
   code-os version     Print the version
 `)
@@ -364,6 +367,9 @@ func status(arguments []string) error {
 	fmt.Printf("Projects      %d (%d modified)\n", overview.ProjectCount, overview.ModifiedProjects)
 	fmt.Printf("Worktrees     %d (%d modified)\n", overview.WorktreeCount, overview.ModifiedWorktrees)
 	fmt.Printf("Applications  %d running (%d unhealthy)\n", overview.RunningApps, overview.UnhealthyApps)
+	if c := cfg.AppCleanup; c != nil {
+		fmt.Printf("App cleanup   daily at %s UTC after %s idle (configured)\n", c.AtUTC, c.IdleFor)
+	}
 	fmt.Printf("Screenshots   %d\n", overview.ScreenshotCount)
 	fmt.Printf("Warnings      %d\n", overview.WarningCount)
 	return nil
@@ -425,6 +431,7 @@ func serviceCommand(arguments []string) error {
 	}
 	action := arguments[0]
 	flags := flag.NewFlagSet("service "+action, flag.ContinueOnError)
+	unitsOnly := flags.Bool("units-only", false, "update user units without reinstalling agent skills or public port tooling")
 	configPath := addConfigFlag(flags)
 	if err := flags.Parse(arguments[1:]); err != nil {
 		return err
@@ -467,6 +474,11 @@ func serviceCommand(arguments []string) error {
 		}
 		fmt.Printf("Installed %s and %s\n", syncServicePath, syncTimerPath)
 	}
+	if c := cfg.AppCleanup; c != nil {
+		if err := installCleanupUnits(filepath.Dir(unitPath), executable, *configPath, c.AtUTC); err != nil {
+			return fmt.Errorf("write cleanup units: %w", err)
+		}
+	}
 	fmt.Printf("Installed %s\n", unitPath)
 	currentUser, err := user.Current()
 	if err != nil {
@@ -484,14 +496,25 @@ func serviceCommand(arguments []string) error {
 	if err := runCommand("systemctl", "--user", "restart", "code-os.service"); err != nil {
 		return err
 	}
-	agentSetup, err := agents.Install(cfg)
-	if err != nil {
-		return fmt.Errorf("install Portly agent skill: %w", err)
+	if cfg.AppCleanup != nil {
+		if err := runCommand("systemctl", "--user", "enable", "--now", cleanupTimer); err != nil {
+			return err
+		}
+	} else if _, err := os.Stat(filepath.Join(filepath.Dir(unitPath), cleanupTimer)); err == nil {
+		if err := runCommand("systemctl", "--user", "disable", "--now", cleanupTimer); err != nil {
+			return err
+		}
 	}
-	fmt.Println(agentSetup.Message)
-	fmt.Printf("Agent skills: %s\n", strings.Join(agentSetup.Skills, ", "))
-	if err := installPortSync(cfg, filepath.Join(filepath.Dir(agentSetup.SkillPath), "remote-webview", "scripts", "remote_webview.py")); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: could not install port-sync units: %v\n", err)
+	if !*unitsOnly {
+		agentSetup, err := agents.Install(cfg)
+		if err != nil {
+			return fmt.Errorf("install Portly agent skill: %w", err)
+		}
+		fmt.Println(agentSetup.Message)
+		fmt.Printf("Agent skills: %s\n", strings.Join(agentSetup.Skills, ", "))
+		if err := installPortSync(cfg, filepath.Join(filepath.Dir(agentSetup.SkillPath), "remote-webview", "scripts", "remote_webview.py")); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: could not install port-sync units: %v\n", err)
+		}
 	}
 	if cfg.Skills.Repository != "" {
 		if err := runCommand("systemctl", "--user", "enable", "--now", "code-os-skills-sync.timer"); err != nil {

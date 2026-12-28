@@ -49,9 +49,12 @@ func (server HTTPServer) Handler() (http.Handler, error) {
 	protected.HandleFunc("GET /api/overview", server.overview)
 	protected.HandleFunc("GET /api/snapshot", server.snapshot)
 	protected.HandleFunc("GET /api/resources", server.resources)
+	protected.HandleFunc("GET /api/machine", server.machineStatus)
 	protected.HandleFunc("POST /api/refresh", server.refresh)
+	protected.HandleFunc("GET /api/applications/cleanup", server.appCleanup)
 	protected.HandleFunc("GET /api/applications/{id}/icon", server.applicationIcon)
 	protected.HandleFunc("POST /api/applications/{id}/stop", server.stopApplication)
+	protected.HandleFunc("POST /api/applications/stop-all", server.stopAllApplications)
 	protected.HandleFunc("POST /api/agents/{id}/terminate", server.terminateAgent)
 	protected.HandleFunc("GET /api/health", server.health)
 	protected.HandleFunc("GET /api/status", server.status)
@@ -169,6 +172,20 @@ func (server HTTPServer) stopApplication(response http.ResponseWriter, request *
 	ctx, cancel := contextWithTimeout(request, 30*time.Second)
 	defer cancel()
 	if err := server.Service.StopApplication(ctx, request.PathValue("id")); err != nil {
+		writeJSON(response, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(response, http.StatusOK, server.Service.Refresh(ctx))
+}
+
+func (server HTTPServer) stopAllApplications(response http.ResponseWriter, request *http.Request) {
+	if !isSameOrigin(request) {
+		writeJSON(response, http.StatusForbidden, map[string]string{"error": "same-origin request required"})
+		return
+	}
+	ctx, cancel := contextWithTimeout(request, 2*time.Minute)
+	defer cancel()
+	if err := server.Service.StopAllApplications(ctx); err != nil {
 		writeJSON(response, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}

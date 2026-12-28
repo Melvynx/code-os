@@ -91,6 +91,7 @@ export const snapshotSchema = z.object({
 
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type Project = z.infer<typeof projectSchema>
+export type Subproject = z.infer<typeof subprojectSchema>
 export type GitState = z.infer<typeof gitStateSchema>
 export type Worktree = z.infer<typeof worktreeSchema>
 export type Application = z.infer<typeof applicationSchema>

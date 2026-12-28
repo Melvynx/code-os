@@ -7,7 +7,15 @@ export function resourceSeriesKey(series: Pick<ResourceSeries, "kind" | "name">)
 }
 
 export function groupResourceSeries(series: ResourceSeries[]) {
-  const groups = new Map<string, { kind: ResourceSeries["kind"]; name: string; count: number; byAt: Map<string, { cpuPercent: number; memoryBytes: number }> }>()
+  const groups = new Map<
+    string,
+    {
+      kind: ResourceSeries["kind"]
+      name: string
+      count: number
+      byAt: Map<string, { cpuPercent: number; memoryBytes: number }>
+    }
+  >()
   const order: string[] = []
 
   for (const item of series) {
@@ -41,8 +49,14 @@ export function groupResourceSeries(series: ResourceSeries[]) {
   })
 }
 
-export function resourceColor(series: Pick<ResourceSeries, "id" | "kind" | "name">, seriesList: Array<Pick<ResourceSeries, "id" | "kind" | "name">>) {
-  return uniqueIdentityColor(series.name, seriesList.map((item) => item.name))
+export function resourceColor(
+  series: Pick<ResourceSeries, "id" | "kind" | "name">,
+  seriesList: Array<Pick<ResourceSeries, "id" | "kind" | "name">>,
+) {
+  return uniqueIdentityColor(
+    series.name,
+    seriesList.map((item) => item.name),
+  )
 }
 
 export function toChartRows(history: ResourceHistory, metric: "cpuPercent" | "memoryBytes") {
@@ -66,22 +80,25 @@ export function formatChartTime(value: string) {
 export function formatHistoryWindow(history: Pick<ResourceHistory, "sampleCount" | "retentionHours" | "series">) {
   const hours = history.retentionHours || 6
   const samples = history.sampleCount
-  const times = history.series.flatMap((item) => item.points.map((point) => Date.parse(point.at))).filter((value) => Number.isFinite(value))
+  const times = history.series
+    .flatMap((item) => item.points.map((point) => Date.parse(point.at)))
+    .filter((value) => Number.isFinite(value))
   if (times.length < 2) {
     return `Cached for ${hours}h. ${samples} sample${samples === 1 ? "" : "s"} so far.`
   }
   const span = Math.max(...times) - Math.min(...times)
-  const window = span >= 3_600_000
-    ? `${(span / 3_600_000).toFixed(1)}h window`
-    : span >= 60_000
-      ? `${Math.max(1, Math.round(span / 60_000))}m window`
-      : `${Math.max(1, Math.round(span / 1_000))}s window`
+  const window =
+    span >= 3_600_000
+      ? `${(span / 3_600_000).toFixed(1)}h window`
+      : span >= 60_000
+        ? `${Math.max(1, Math.round(span / 60_000))}m window`
+        : `${Math.max(1, Math.round(span / 1_000))}s window`
   return `Last ${hours} hours cached · ${samples} samples · ${window}`
 }
 
 export function formatMemoryAxis(value: number) {
-  if (value >= 1_073_741_824) return `${(value / 1_073_741_824).toFixed(1)} GB`
-  if (value >= 1_048_576) return `${Math.round(value / 1_048_576)} MB`
+  if (value >= 1_073_741_824) return `${(value / 1_073_741_824).toFixed(1)} GiB`
+  if (value >= 1_048_576) return `${Math.round(value / 1_048_576)} MiB`
   if (value <= 0) return "0"
-  return `${Math.round(value / 1_024)} KB`
+  return `${Math.round(value / 1_024)} KiB`
 }

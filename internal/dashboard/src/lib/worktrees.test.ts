@@ -40,4 +40,14 @@ describe("project worktrees", () => {
     expect(getDirtyWorktrees([value]).map(({ worktree }) => worktree.id)).toEqual(["feature"])
     expect(getProjectChangeCount(value)).toBe(2)
   })
+
+  it("orders dirty worktrees by conflicts, then by change count", () => {
+    const value = project([
+      { id: "small", path: "/worktrees/small", main: false, locked: false, prunable: false, git: { ...cleanGit, branch: "small", modified: 1 } },
+      { id: "large", path: "/worktrees/large", main: false, locked: false, prunable: false, git: { ...cleanGit, branch: "large", modified: 40 } },
+      { id: "conflict", path: "/worktrees/conflict", main: false, locked: false, prunable: false, git: { ...cleanGit, branch: "conflict", conflicts: 1 } },
+    ])
+
+    expect(getDirtyWorktrees([value]).map(({ worktree }) => worktree.id)).toEqual(["conflict", "large", "small"])
+  })
 })

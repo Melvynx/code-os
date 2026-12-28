@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/melvynx/code-os/internal/config"
+	"github.com/melvynx/code-os/internal/machine"
 	"github.com/melvynx/code-os/internal/portly"
 	"github.com/melvynx/code-os/internal/processes"
 	"github.com/melvynx/code-os/internal/projects"
@@ -14,6 +15,7 @@ import (
 
 func NewService(cfg config.Config, database *store.Store) *Service {
 	service := &Service{
+		cpuBaseline:  machine.ReadCPU(),
 		Projects:     projects.NewScanner(),
 		ProjectRoots: cfg.ProjectsRoots,
 		Portly: portly.Client{

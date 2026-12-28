@@ -26,14 +26,14 @@ export function AppIcon({ application, accent, size = "md" }: AppIconProps) {
   return (
     <span
       className={cn(
-        "relative flex shrink-0 items-center justify-center overflow-hidden border text-white",
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border text-foreground",
         SIZES[size],
       )}
       style={{ background: identityColorSurface(color), borderColor: identityColorBorder(color) }}
       aria-hidden="true"
     >
       {failed ? (
-        <span className="text-sm font-semibold" style={{ color }}>{initial}</span>
+        <span className="text-sm font-semibold">{initial}</span>
       ) : (
         <img
           src={applicationIconUrl(application)}

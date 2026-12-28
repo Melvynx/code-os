@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/melvynx/code-os/internal/machine"
 	"github.com/melvynx/code-os/internal/model"
 	"github.com/melvynx/code-os/internal/portly"
 	"github.com/melvynx/code-os/internal/processes"
@@ -23,11 +24,14 @@ type Service struct {
 	Screenshots  screenshots.Indexer
 	Store        *store.Store
 
-	mutex     sync.RWMutex
-	snapshot  model.Snapshot
-	media     map[string]string
-	resources []model.ResourceSample
-	appCPU    map[int]processes.CPUMark
+	cpuBaseline machine.Counters
+	frame       processes.CPUFrame
+	cpuGroups   []processes.CPUGroup
+	mutex       sync.RWMutex
+	snapshot    model.Snapshot
+	media       map[string]string
+	resources   []model.ResourceSample
+	appCPU      map[int]processes.CPUMark
 }
 
 func (service *Service) Refresh(ctx context.Context) model.Snapshot {
@@ -45,7 +49,7 @@ func (service *Service) Refresh(ctx context.Context) model.Snapshot {
 		service.mutex.Unlock()
 		snapshot.Apps = applications
 	}
-	agents, err := service.Processes.Scan()
+	agents, frame, err := service.Processes.Scan()
 	if err != nil {
 		snapshot.Warnings = append(snapshot.Warnings, err.Error())
 	} else {
@@ -66,7 +70,14 @@ func (service *Service) Refresh(ctx context.Context) model.Snapshot {
 	service.mutex.Lock()
 	service.snapshot = snapshot
 	service.media = media
-	service.resources = model.AppendResourceSample(service.resources, model.SampleResources(snapshot), model.ResourceHistoryRetention)
+	sample := model.SampleResources(snapshot)
+	sample.Machine, service.cpuBaseline = machine.Read(service.cpuBaseline)
+	service.cpuGroups = nil
+	if sample.Machine != nil {
+		service.cpuGroups = frame.TopSince(service.frame, sample.Machine.Cores)
+		service.frame = frame
+	}
+	service.resources = model.AppendResourceSample(service.resources, sample, model.ResourceHistoryRetention)
 	resources := service.resources
 	service.mutex.Unlock()
 
@@ -101,6 +112,10 @@ func (service *Service) StopApplication(ctx context.Context, id string) error {
 		return errors.New("running application not found")
 	}
 	return service.Portly.Stop(ctx, id)
+}
+
+func (service *Service) StopAllApplications(ctx context.Context) error {
+	return service.Portly.StopAll(ctx)
 }
 
 func (service *Service) TerminateAgent(id string) error {

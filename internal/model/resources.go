@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"github.com/melvynx/code-os/internal/machine"
+	"time"
+)
 
 const ResourceHistoryRetention = 6 * time.Hour
 
@@ -13,8 +16,9 @@ type ResourceRow struct {
 }
 
 type ResourceSample struct {
-	At   time.Time     `json:"at"`
-	Rows []ResourceRow `json:"rows"`
+	Machine *machine.Sample `json:"machine,omitempty"`
+	At      time.Time       `json:"at"`
+	Rows    []ResourceRow   `json:"rows"`
 }
 
 type ResourceSeries struct {

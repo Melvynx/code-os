@@ -11,17 +11,19 @@ const TONE = {
 
 export function CheckList({ checks }: Readonly<{ checks: StatusCheck[] }>) {
   return (
-    <ItemGroup>
+    <ItemGroup className="gap-0 divide-y rounded-lg border bg-card">
       {checks.map((check) => {
         const tone = TONE[check.status]
         return (
-          <Item key={`${check.group}-${check.id}-${check.label}`} variant="outline">
+          <Item key={`${check.group}-${check.id}-${check.label}`} className="rounded-none">
             <ItemMedia>
               <span aria-hidden="true" className={cn("size-2", tone.dot)} />
             </ItemMedia>
-            <ItemContent>
-              <ItemTitle>{check.label}</ItemTitle>
-              <ItemDescription className="break-all font-mono">{check.detail}</ItemDescription>
+            <ItemContent className="min-w-0">
+              <ItemTitle className="line-clamp-none [overflow-wrap:anywhere]">{check.label}</ItemTitle>
+              <ItemDescription className="line-clamp-none text-xs leading-5 [overflow-wrap:anywhere]">
+                {check.detail}
+              </ItemDescription>
             </ItemContent>
             <ItemActions>
               <Badge variant={tone.badge}>{tone.label}</Badge>

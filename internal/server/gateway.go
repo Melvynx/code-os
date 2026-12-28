@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -9,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/melvynx/code-os/internal/portly"
 )
 
 type gatewayTargetContextKey struct{}
@@ -54,6 +57,16 @@ func (server HTTPServer) appGateway() http.Handler {
 		if !ok || !server.Service.IsHealthyApplicationPort(port) {
 			http.Error(response, "Development application is not available", http.StatusNotFound)
 			return
+		}
+		if server.Config.AppCleanup != nil {
+			// Record both ends of long sessions, including upgraded WebSockets.
+			touch := func() {
+				if err := portly.MarkAccess(server.Config.DataDir, port); err != nil {
+					slog.Warn("record app access", "port", port, "error", err)
+				}
+			}
+			touch()
+			defer touch()
 		}
 		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 		proxyToLoopback(address, requestHostname(request)).ServeHTTP(response, request)

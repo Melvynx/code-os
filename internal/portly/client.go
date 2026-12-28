@@ -32,6 +32,7 @@ type statusPayload struct {
 			State               string  `json:"state"`
 			Port                int     `json:"port"`
 			PID                 int     `json:"pid"`
+			StartedAt           string  `json:"startedAt"`
 			Healthy             *bool   `json:"healthy"`
 			URL                 string  `json:"url"`
 			CPUPercent          float64 `json:"cpuPercent"`
@@ -70,7 +71,7 @@ func (client Client) Applications(ctx context.Context) ([]model.Application, err
 			applications = append(applications, model.Application{
 				ID: server.ID, ProjectID: projectID, ProjectName: projectName,
 				Name: server.Name, Command: server.Command, Directory: server.Directory,
-				State: server.State, Port: server.Port, PID: server.PID, Healthy: server.Healthy,
+				State: server.State, Port: server.Port, PID: server.PID, Healthy: server.Healthy, StartedAt: server.StartedAt,
 				URL: server.URL, PublicURL: publicURL, ProjectPath: project.Root,
 				ProjectColor: project.Color, ProjectIcon: project.Icon,
 				Domain:     InferDomain(projectName, project.Root),
@@ -83,14 +84,22 @@ func (client Client) Applications(ctx context.Context) ([]model.Application, err
 }
 
 func (client Client) Stop(ctx context.Context, id string) error {
-	command := exec.CommandContext(ctx, client.Binary, "stop", id, "--json")
+	return client.run(ctx, "stop", id, "--json")
+}
+
+func (client Client) StopAll(ctx context.Context) error {
+	return client.run(ctx, "stop", "--all", "--json")
+}
+
+func (client Client) run(ctx context.Context, args ...string) error {
+	command := exec.CommandContext(ctx, client.Binary, args...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		message := strings.TrimSpace(string(output))
 		if message == "" {
 			message = err.Error()
 		}
-		return fmt.Errorf("portly stop: %s", message)
+		return fmt.Errorf("portly %s: %s", args[0], message)
 	}
 	return nil
 }

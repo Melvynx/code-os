@@ -1,22 +1,29 @@
-import type { CSSProperties } from "react"
+import { useState } from "react"
 import { BotIcon } from "lucide-react"
 
 import type { AgentProcess, Application } from "@/api/schema"
 import { AppIcon } from "@/components/app-icon"
 import { EmptyState } from "@/components/page-state"
 import { ProcessControlDialog } from "@/components/process-control-dialog"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
-import { applicationDisplayName, applicationDomain, applicationMemory, applicationRole, applicationTitle, isFeaturedApplication } from "@/lib/applications"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  applicationDisplayName,
+  applicationDomain,
+  applicationMemory,
+  applicationRole,
+  applicationTitle,
+} from "@/lib/applications"
 import { formatBytes } from "@/lib/format"
-import { applicationColorKey, identityColorBorder, identityColorSurface, uniqueIdentityColor } from "@/lib/identity-color"
+import { applicationAccent } from "@/lib/identity-color"
 
 type ResourceUsageProps = Readonly<{
+  capacity?: { cores: number; memoryTotal: number }
   applications: Application[]
   agents: AgentProcess[]
-  pendingApplicationId?: string
-  pendingAgentId?: string
+  isApplicationPending?: (id: string) => boolean
+  isAgentPending?: (id: string) => boolean
   onStopApplication: (id: string) => Promise<unknown>
   onTerminateAgent: (id: string) => Promise<unknown>
 }>
@@ -41,78 +48,92 @@ type ResourceRow =
     }
 
 export function ResourceUsage({
+  capacity,
   applications,
   agents,
-  pendingApplicationId,
-  pendingAgentId,
+  isApplicationPending,
+  isAgentPending,
   onStopApplication,
   onTerminateAgent,
 }: ResourceUsageProps) {
-  const rows = resourceRows(applications, agents)
-  const colorKeys = rows.map((row) => row.kind === "application" ? applicationColorKey(row.application) : row.name)
-  const maximumMemory = Math.max(...rows.map((row) => row.memoryBytes), 1)
-  const maximumCPU = Math.max(100, ...rows.map((row) => row.cpuPercent))
-  const totalMemory = rows.reduce((total, row) => total + row.memoryBytes, 0)
-  const totalCPU = rows.reduce((total, row) => total + row.cpuPercent, 0)
+  const [sort, setSort] = useState<"cpuPercent" | "memoryBytes">("cpuPercent")
+  const rows = resourceRows(applications, agents).sort((a, b) => b[sort] - a[sort] || a.name.localeCompare(b.name))
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardDescription className="font-mono text-[10px] uppercase tracking-wider">Live resources</CardDescription>
-        <CardTitle>CPU and memory by process</CardTitle>
-        <CardDescription>Running apps first, then grouped agent trees. App data comes from Portly.</CardDescription>
-        <CardAction className="flex gap-5 font-mono text-xs tabular-nums">
-          <span><b className="text-info">{totalCPU.toFixed(1)}%</b> <span className="text-muted-foreground">CPU</span></span>
-          <span><b className="text-success">{formatBytes(totalMemory)}</b> <span className="text-muted-foreground">RAM</span></span>
-        </CardAction>
+    <Card className="gap-0 pb-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b">
+        <div>
+          <CardTitle asChild>
+            <h2>Process usage</h2>
+          </CardTitle>
+          <CardDescription className="mt-1">
+            CPU averages since launch. 100% uses one vCPU.
+            {capacity && (
+              <>
+                {" "}
+                Bars show each share of {capacity.cores} vCPUs and {formatBytes(capacity.memoryTotal)} RAM.
+              </>
+            )}
+          </CardDescription>
+        </div>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label="Sort by highest usage"
+          value={sort}
+          onValueChange={(next) => {
+            if (next === "cpuPercent" || next === "memoryBytes") setSort(next)
+          }}
+        >
+          <ToggleGroupItem value="cpuPercent">CPU</ToggleGroupItem>
+          <ToggleGroupItem value="memoryBytes">Memory</ToggleGroupItem>
+        </ToggleGroup>
       </CardHeader>
       {rows.length ? (
-        <CardContent className="flex flex-col gap-0 px-0">
-          {rows.map((row, index) => {
-            const isAgent = row.kind === "agent"
-            const pending = isAgent ? pendingAgentId === row.id : pendingApplicationId === row.id
-            const accent = uniqueIdentityColor(row.kind === "application" ? applicationColorKey(row.application) : row.name, colorKeys)
+        <CardContent className="divide-y px-0">
+          {rows.map((row) => {
+            const name =
+              row.kind === "application" ? applicationDisplayName(row.application) : row.name + " · " + row.detail
             return (
-              <div key={`${row.kind}-${row.id}`}>
-                {index ? <Separator /> : null}
-                <div className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(240px,1.3fr)_minmax(150px,1fr)_minmax(180px,1.2fr)_auto] lg:items-center">
-                  <div className="flex min-w-0 items-start gap-3">
-                    {row.kind === "application" ? (
-                      <AppIcon application={row.application} accent={accent} size="sm" />
-                    ) : (
-                      <span
-                        className="mt-0.5 flex size-8 shrink-0 items-center justify-center border"
-                        style={{
-                          color: accent,
-                          borderColor: identityColorBorder(accent),
-                          background: identityColorSurface(accent),
-                        }}
-                      >
-                        <BotIcon aria-hidden="true" />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{row.name}</p>
-                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">{row.detail}</p>
-                    </div>
+              <div
+                key={row.kind + row.id}
+                className="grid grid-cols-2 items-center gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1.6fr)_1fr_1fr_auto] lg:gap-6"
+              >
+                <div className="col-span-2 col-start-1 row-start-1 mr-16 flex min-w-0 items-center gap-3 lg:col-span-1 lg:mr-0">
+                  {row.kind === "application" ? (
+                    <AppIcon
+                      application={row.application}
+                      accent={applicationAccent(row.application, applications)}
+                      size="sm"
+                    />
+                  ) : (
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                      <BotIcon className="size-4" aria-hidden />
+                    </span>
+                  )}
+                  <div className="min-w-0 grow [overflow-wrap:anywhere]">
+                    <p className="font-medium">{row.name}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{row.detail}</p>
                   </div>
-                  <ResourceBar
-                    label="CPU"
-                    value={`${row.cpuPercent.toFixed(1)}%`}
-                    width={(row.cpuPercent / maximumCPU) * 100}
-                    color={accent}
-                  />
-                  <ResourceBar
-                    label="Memory"
-                    value={formatBytes(row.memoryBytes)}
-                    width={(row.memoryBytes / maximumMemory) * 100}
-                    color={accent}
-                  />
+                </div>
+                <ResourceBar
+                  label="CPU"
+                  value={row.cpuPercent.toFixed(1) + "%"}
+                  share={capacity && row.cpuPercent / capacity.cores}
+                />
+                <ResourceBar
+                  label="Memory"
+                  value={formatBytes(row.memoryBytes)}
+                  share={capacity && (row.memoryBytes / capacity.memoryTotal) * 100}
+                />
+                <div className="col-start-2 row-start-1 justify-self-end lg:col-start-4">
                   <ProcessControlDialog
                     action={row.kind}
-                    name={row.kind === "application" ? applicationDisplayName(row.application) : row.name}
-                    pending={pending}
-                    onConfirm={() => isAgent ? onTerminateAgent(row.id) : onStopApplication(row.id)}
+                    name={name}
+                    pending={
+                      (row.kind === "agent" ? isAgentPending?.(row.id) : isApplicationPending?.(row.id)) ?? false
+                    }
+                    onConfirm={() => (row.kind === "agent" ? onTerminateAgent(row.id) : onStopApplication(row.id))}
                   />
                 </div>
               </div>
@@ -120,8 +141,8 @@ export function ResourceUsage({
           })}
         </CardContent>
       ) : (
-        <CardContent>
-          <EmptyState title="No running processes" description="No running apps or development agents detected." />
+        <CardContent className="py-4">
+          <EmptyState title="No processes in this view" description="Try another search or start an app in Portly." />
         </CardContent>
       )}
     </Card>
@@ -150,27 +171,28 @@ function resourceRows(applications: Application[], agents: AgentProcess[]): Reso
     cpuPercent: agent.cpuPercent,
     memoryBytes: agent.memoryBytes,
   }))
-  const byMemory = (left: ResourceRow, right: ResourceRow) => right.memoryBytes - left.memoryBytes
-  return [
-    ...appRows.filter((row) => row.kind === "application" && isFeaturedApplication(row.application)).sort(byMemory),
-    ...appRows.filter((row) => row.kind === "application" && !isFeaturedApplication(row.application)).sort(byMemory),
-    ...agentRows.sort(byMemory),
-  ]
+  return [...appRows, ...agentRows]
 }
 
-function ResourceBar({ label, value, width, color }: Readonly<{ label: string; value: string; width: number; color: string }>) {
+function ResourceBar({ label, value, share }: { label: string; value: string; share?: number }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3 font-mono text-[11px]">
-        <span className="uppercase text-muted-foreground">{label}</span>
-        <span className="tabular-nums" style={{ color }}>{value}</span>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex flex-wrap justify-between gap-1 text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium tabular-nums">{value}</span>
       </div>
-      <Progress
-        value={Math.min(100, Math.max(0, width))}
-        aria-label={`${label}: ${value}`}
-        className="[&_[data-slot=progress-indicator]]:bg-[var(--bar)]"
-        style={{ "--bar": color } as CSSProperties}
-      />
+      {share != null && (
+        <Progress
+          value={Math.min(100, Math.max(0, share))}
+          aria-label={label + ": " + value}
+          aria-valuetext={share.toFixed(1) + "% of server capacity"}
+          className={
+            label === "CPU"
+              ? "[&_[data-slot=progress-indicator]]:bg-info"
+              : "[&_[data-slot=progress-indicator]]:bg-memory"
+          }
+        />
+      )}
     </div>
   )
 }

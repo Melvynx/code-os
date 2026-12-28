@@ -16,3 +16,15 @@ func TestCPUPercentUsesProcessTreeLifetime(t *testing.T) {
 		t.Fatalf("lumail-scale tree cpu = %v, want ~22.8", got)
 	}
 }
+
+func TestTopSinceGroupsByNameAndSkipsReusedPIDs(t *testing.T) {
+	before := CPUFrame{10, map[int]usageMark{1: {"chrome", 2, 1}, 2: {"chrome", 5, 5}, 3: {"node", 6, 3}, 4: {"node", 1, 1}}}
+	after := CPUFrame{20, map[int]usageMark{1: {"chrome", 2, 501}, 2: {"chrome", 5, 1005}, 3: {"node", 7, 7500}, 4: {"node", 1, 201}}}
+	got := after.TopSince(before, 2)
+	if len(got) != 2 || got[0] != (CPUGroup{"chrome", 2, 75}) || got[1].Share != 10 {
+		t.Fatalf("top = %+v", got)
+	}
+	if len(after.TopSince(CPUFrame{}, 2)) != 0 || len(before.TopSince(after, 2)) != 0 {
+		t.Fatal("missing or stale baseline must not produce rankings")
+	}
+}

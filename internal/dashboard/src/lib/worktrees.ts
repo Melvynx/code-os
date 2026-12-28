@@ -26,7 +26,9 @@ export function getAllWorktrees(projects: Project[]): ProjectWorktree[] {
 }
 
 export function getDirtyWorktrees(projects: Project[]) {
-  return getAllWorktrees(projects).filter(({ worktree }) => getGitChangeCount(worktree.git) > 0)
+  return getAllWorktrees(projects)
+    .filter(({ worktree }) => getGitChangeCount(worktree.git) > 0)
+    .sort((a, b) => b.worktree.git.conflicts - a.worktree.git.conflicts || getGitChangeCount(b.worktree.git) - getGitChangeCount(a.worktree.git))
 }
 
 export function getProjectChangeCount(project: Project) {

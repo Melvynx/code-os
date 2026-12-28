@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useRef } from "react"
+import { toast } from "sonner"
 
 import {
   AlertDialog,
@@ -15,47 +16,76 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
 type ProcessControlDialogProps = Readonly<{
-  action: "application" | "agent"
+  action: "application" | "agent" | "all"
   name: string
   pending: boolean
+  disabled?: boolean
+  size?: "sm" | "default"
   onConfirm: () => Promise<unknown>
 }>
 
-export function ProcessControlDialog({ action, name, pending, onConfirm }: ProcessControlDialogProps) {
-  const [open, setOpen] = useState(false)
-  const isAgent = action === "agent"
+const COPY = {
+  application:
+    "This stops the app and its child processes, even if excluded from cleanup. You can restart it in Portly.",
+  agent: "This sends SIGTERM to the agent and may interrupt its current task.",
+  all: "Portly will stop every running application, including those excluded from cleanup. Agents stay running.",
+} as const
 
+export function ProcessControlDialog({
+  action,
+  name,
+  pending,
+  disabled = false,
+  size = "sm",
+  onConfirm,
+}: ProcessControlDialogProps) {
+  const inFlight = useRef(false)
+  const label = action === "all" ? `Stop all ${name}` : "Stop"
   async function confirm() {
-    await onConfirm()
-    setOpen(false)
+    if (pending || disabled || inFlight.current) return
+    inFlight.current = true
+    const id = toast.loading(`Stopping ${name}…`)
+    try {
+      await onConfirm()
+      toast.success(`Stop request accepted for ${name}`, { id })
+    } catch (err) {
+      toast.error(`Could not confirm stop for ${name}`, {
+        id,
+        description:
+          err instanceof Error && err.name !== "TimeoutError"
+            ? err.message
+            : "Refresh to check the process before trying again.",
+      })
+    } finally {
+      inFlight.current = false
+    }
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="destructive">Kill</Button>
+        <Button
+          size={size}
+          aria-label={pending ? `Stopping ${name}` : action === "all" ? label : `Stop ${name}`}
+          variant={action === "all" ? "destructive" : "outline"}
+          aria-busy={pending}
+          disabled={disabled || pending}
+        >
+          <span className="inline-grid place-items-center">
+            <span className={pending ? "invisible col-start-1 row-start-1" : undefined}>{label}</span>
+            {pending && <Spinner aria-hidden className="col-start-1 row-start-1" />}
+          </span>
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Kill {name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {isAgent
-              ? "Code OS will send SIGTERM to this agent. Its active task may stop immediately, but unrelated services are left untouched."
-              : "Portly will stop this application and its managed process tree. You can start it again from Portly."}
-          </AlertDialogDescription>
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">Stop {name}?</AlertDialogTitle>
+          <AlertDialogDescription>{COPY[action]}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending}
-            onClick={(event) => {
-              event.preventDefault()
-              void confirm()
-            }}
-          >
-            {pending ? <Spinner data-icon="inline-start" /> : null}
-            {pending ? "Stopping…" : "Confirm kill"}
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" disabled={disabled || pending} onClick={() => void confirm()}>
+            Confirm stop
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -10,6 +10,7 @@ import {
   applicationTitle,
   featuredApplications,
   isFeaturedApplication,
+  runningApplications,
   isPrimaryApplication,
   isSupportingApplication,
   sortApplications,
@@ -60,6 +61,7 @@ describe("application identity", () => {
 
     expect(ordered.map((item) => item.id)).toEqual(["start", "web", "sync", "convex", "stopped"])
     expect(featuredApplications(ordered).map((item) => item.id)).toEqual(["start", "web"])
+    expect(runningApplications(ordered).map((item) => item.id)).toEqual(["start", "web", "sync", "convex"])
   })
 
   it("matches visible titles, domains, and multi-word queries as you type", () => {

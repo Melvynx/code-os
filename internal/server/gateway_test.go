@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -33,6 +34,10 @@ func TestGatewayProtectsAndProxiesHealthyPort(t *testing.T) {
 		t.Fatalf("unauthorized response = %d %q", unauthorized.Code, unauthorized.Header().Get("Location"))
 	}
 
+	marker := filepath.Join(fixture.dataDir, "app-access", strconv.Itoa(port))
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("rejected request recorded activity")
+	}
 	cookie := gatewayLoginFixture(t, fixture.handler, host)
 	authorized := httptest.NewRecorder()
 	request = httptest.NewRequest(http.MethodGet, "http://"+host+"/private", nil)
@@ -41,6 +46,9 @@ func TestGatewayProtectsAndProxiesHealthyPort(t *testing.T) {
 	fixture.handler.ServeHTTP(authorized, request)
 	if authorized.Code != http.StatusOK || authorized.Body.String() != "proxied" {
 		t.Fatalf("authorized response = %d %q", authorized.Code, authorized.Body.String())
+	}
+	if info, err := os.Stat(marker); err != nil || info.Size() != 0 {
+		t.Fatalf("expected empty app activity marker, got %v %v", info, err)
 	}
 	if got := authorized.Header().Get("X-Origin-Host"); got != "localhost:"+strconv.Itoa(port) {
 		t.Fatalf("origin host = %q", got)
@@ -225,6 +233,7 @@ func TestLoginRateLimitAppliesAfterRepeatedFailures(t *testing.T) {
 }
 
 type gatewayFixture struct {
+	dataDir string
 	handler http.Handler
 }
 
@@ -241,13 +250,14 @@ func newGatewayFixture(t *testing.T, healthyPort int) gatewayFixture {
 	service := &Service{media: map[string]string{}, snapshot: model.Snapshot{Apps: []model.Application{{Port: healthyPort, State: "running", Healthy: &healthy}}}}
 	server := HTTPServer{Config: config.Config{
 		EnvironmentName: "test", PublicPortHost: "port{port}.example.com",
+		DataDir: directory, AppCleanup: &config.AppCleanup{AtUTC: "20:00", IdleFor: "4h", Include: []string{"*/web"}},
 		Auth: config.Auth{Username: "code-os", PasswordFile: passwordFile, BypassKeyFile: bypassFile, SessionKeyFile: sessionKeyFile},
 	}, Service: service}
 	handler, err := server.Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return gatewayFixture{handler: handler}
+	return gatewayFixture{handler: handler, dataDir: directory}
 }
 
 func newTrustedGatewayFixture(t *testing.T, healthyPort int, trustedAddress string) gatewayFixture {

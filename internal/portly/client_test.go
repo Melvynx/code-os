@@ -55,6 +55,28 @@ func TestStopPassesExactServerIDToPortly(t *testing.T) {
 	}
 }
 
+func TestStopAllPassesAllFlagToPortly(t *testing.T) {
+	directory := t.TempDir()
+	logPath := filepath.Join(directory, "arguments")
+	binary := filepath.Join(directory, "portly")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$CODE_OS_TEST_LOG\"\n"
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODE_OS_TEST_LOG", logPath)
+
+	if err := (Client{Binary: binary}).StopAll(context.Background()); err != nil {
+		t.Fatalf("StopAll() error = %v", err)
+	}
+	arguments, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(arguments)) != "stop --all --json" {
+		t.Fatalf("arguments = %q", arguments)
+	}
+}
+
 func TestStopReturnsPortlyFailureWithoutShellExecution(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()

@@ -13,6 +13,7 @@ import (
 
 	"github.com/melvynx/code-os/internal/config"
 	"github.com/melvynx/code-os/internal/model"
+	"github.com/melvynx/code-os/internal/systemd"
 )
 
 type State string
@@ -187,14 +188,14 @@ func (inspector Inspector) withTimer(status Status) Status {
 	status.TimerEnabled = strings.TrimSpace(enabled) == "enabled"
 	timer, err := run("show", "code-os-skills-sync.timer", "--property=ActiveState,LastTriggerUSec,NextElapseUSecReal")
 	if err == nil {
-		properties := parseSystemdProperties(timer)
+		properties := systemd.Properties(timer)
 		status.TimerActive = properties["ActiveState"] == "active"
-		status.LastTimerAt = parseSystemdTimestamp(properties["LastTriggerUSec"])
-		status.NextTimerAt = parseSystemdTimestamp(properties["NextElapseUSecReal"])
+		status.LastTimerAt = systemd.Timestamp(properties["LastTriggerUSec"])
+		status.NextTimerAt = systemd.Timestamp(properties["NextElapseUSecReal"])
 	}
 	service, err := run("show", "code-os-skills-sync.service", "--property=Result,ExecMainStatus")
 	if err == nil {
-		properties := parseSystemdProperties(service)
+		properties := systemd.Properties(service)
 		if result := properties["Result"]; result != "" && result != "n/a" {
 			status.LastTimerResult = result
 			if code := properties["ExecMainStatus"]; code != "" && code != "0" && code != "n/a" {
@@ -302,33 +303,6 @@ func parseGitStatus(output string) model.GitState {
 		}
 	}
 	return state
-}
-
-func parseSystemdProperties(output string) map[string]string {
-	properties := map[string]string{}
-	for _, line := range strings.Split(output, "\n") {
-		key, value, ok := strings.Cut(line, "=")
-		if ok {
-			properties[key] = value
-		}
-	}
-	return properties
-}
-
-func parseSystemdTimestamp(value string) *time.Time {
-	value = strings.TrimSpace(value)
-	if value == "" || value == "n/a" || value == "0" {
-		return nil
-	}
-	for _, layout := range []string{"Mon 2006-01-02 15:04:05 MST", time.RFC3339} {
-		if parsed, err := time.Parse(layout, value); err == nil {
-			return &parsed
-		}
-		if parsed, err := time.ParseInLocation(layout, value, time.Local); err == nil {
-			return &parsed
-		}
-	}
-	return nil
 }
 
 func runSystemd(args ...string) (string, error) {

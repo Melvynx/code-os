@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from "react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
+import { createContext, useContext, type ReactNode } from "react"
 
 type SearchContextValue = {
   query: string
@@ -8,7 +9,15 @@ type SearchContextValue = {
 const SearchContext = createContext<SearchContextValue | null>(null)
 
 export function SearchProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [query, setQuery] = useState("")
+  const { q: query = "" } = useSearch({ strict: false })
+  const navigate = useNavigate()
+  const setQuery = (value: string) =>
+    void navigate({
+      to: ".",
+      replace: true,
+      resetScroll: false,
+      search: (prev) => ({ ...prev, q: value || undefined }),
+    })
   return <SearchContext value={{ query, setQuery }}>{children}</SearchContext>
 }
 

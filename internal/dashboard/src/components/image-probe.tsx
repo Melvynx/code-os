@@ -18,9 +18,11 @@ export function ImageProbe({ sample }: Readonly<{ sample: ImageSample }>) {
     }
     const image = new Image()
     image.onload = () => {
-      setProbe(image.naturalWidth > 0 && image.naturalHeight > 0
-        ? { status: "pass", width: image.naturalWidth, height: image.naturalHeight }
-        : { status: "fail" })
+      setProbe(
+        image.naturalWidth > 0 && image.naturalHeight > 0
+          ? { status: "pass", width: image.naturalWidth, height: image.naturalHeight }
+          : { status: "fail" },
+      )
     }
     image.onerror = () => setProbe({ status: "fail" })
     image.src = sample.url
@@ -31,7 +33,12 @@ export function ImageProbe({ sample }: Readonly<{ sample: ImageSample }>) {
   }, [sample.decodable, sample.height, sample.url, sample.width])
 
   const served = probe.status === "pass"
-  const label = probe.status === "checking" ? "Checking render" : served ? `${probe.width}×${probe.height} rendered` : "Did not render"
+  const label =
+    probe.status === "checking"
+      ? "Checking render"
+      : served
+        ? `${probe.width}×${probe.height} rendered`
+        : "Did not render"
 
   return (
     <Card className="overflow-hidden py-0">
@@ -43,8 +50,10 @@ export function ImageProbe({ sample }: Readonly<{ sample: ImageSample }>) {
         )}
       </div>
       <CardHeader>
-        <CardTitle className="truncate">{sample.name}</CardTitle>
-        <CardDescription className="font-mono text-[11px]">{formatBytes(sample.size)} · {formatRelativeTime(sample.createdAt)}</CardDescription>
+        <CardTitle className="text-sm [overflow-wrap:anywhere]">{sample.name}</CardTitle>
+        <CardDescription className="text-xs [overflow-wrap:anywhere]">
+          {formatBytes(sample.size)} · {formatRelativeTime(sample.createdAt)}
+        </CardDescription>
         <CardAction>
           <Badge variant={served ? "success" : probe.status === "checking" ? "neutral" : "error"}>
             {probe.status === "checking" ? "Checking" : served ? "Rendered" : "Failed"}
@@ -52,7 +61,9 @@ export function ImageProbe({ sample }: Readonly<{ sample: ImageSample }>) {
         </CardAction>
       </CardHeader>
       <CardContent className="pb-4">
-        <p className="font-mono text-[11px] text-muted-foreground">{label} · decode {imageSampleLabel(sample)}</p>
+        <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
+          {label} · decode {imageSampleLabel(sample)}
+        </p>
       </CardContent>
     </Card>
   )

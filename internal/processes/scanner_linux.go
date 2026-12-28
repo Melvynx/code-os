@@ -58,12 +58,16 @@ func (scanner Scanner) EnrichApplications(applications []model.Application, prev
 	return next
 }
 
-func (scanner Scanner) Scan() ([]model.AgentProcess, error) {
+func (scanner Scanner) Scan() ([]model.AgentProcess, CPUFrame, error) {
 	processes, uptime, err := scanner.readProcesses()
 	if err != nil {
-		return nil, err
+		return nil, CPUFrame{}, err
 	}
-	return agentProcesses(processes, uptime), nil
+	frame := CPUFrame{uptime, make(map[int]usageMark, len(processes))}
+	for pid, p := range processes {
+		frame.marks[pid] = usageMark{name: p.command, start: p.startTime, ticks: p.cpuTicks}
+	}
+	return agentProcesses(processes, uptime), frame, nil
 }
 
 func (scanner Scanner) Terminate(id string) error {

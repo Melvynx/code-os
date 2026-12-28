@@ -45,6 +45,7 @@ code-os status      Show a compact environment summary
 code-os doctor      Check configuration, secrets, Git, Portly, and tunnel inputs
 code-os cloudflare  Print the managed tunnel ingress configuration
 code-os service     Install the dashboard and skills-sync user services
+code-os cleanup     Preview idle Portly development apps, or stop them with --apply
 code-os skills-sync Synchronize the configured private skills repository
 code-os version     Print the build version
 ```
@@ -91,6 +92,33 @@ https://<dashboard-host>/files/<feature>/<evidence>.png?bp=<url-encoded-key>
 ```
 
 Treat the complete URL as a bearer secret. Keep it out of source control, issue trackers, analytics, shell tracing, and broad logs; rotate the bypass key if it leaks.
+
+## Daily app cleanup
+
+On Linux, add an optional `appCleanup` section to the machine configuration. This example checks selected development apps daily at 20:00 UTC.
+
+```json
+{
+  "appCleanup": {
+    "atUTC": "20:00",
+    "idleFor": "4h",
+    "include": ["*/web", "*/preview-*", "example/dev"],
+    "exclude": ["always-on/*"],
+    "extraPorts": {"example/dev": [9222]}
+  }
+}
+```
+
+Patterns match Portly `project/server` names. Exclusions take priority. Temporary jobs and unlisted servers stay running. Code OS records only the last access time for each port at the start and end of authenticated gateway requests. A server must be older than the idle window and have no recent gateway activity. An established TCP connection on its main port or any listed extra port also prevents a stop. Completed requests that bypass the gateway leave no access record.
+
+Open **Applications → Daily cleanup** in the dashboard to see the systemd timer status and next run in your local time. Expand **Preview** to see what would happen now, including the reason each app is kept. The preview is read-only and the scheduled job checks again when it runs.
+
+Run `code-os cleanup` to preview the selection from the CLI. Use `code-os service install --units-only` to restart the gateway and install the persistent systemd user timer without reinstalling agent skills. Repeat after changing the schedule or removing the section to disable cleanup. The timer runs `code-os cleanup --apply`, which rechecks each server's identity, activity and connections with Portly and `ss` before requesting a stop. Inspect the next run and past decisions with
+
+```bash
+systemctl --user list-timers code-os-cleanup.timer
+journalctl --user -u code-os-cleanup.service
+```
 
 ## Skills synchronization
 

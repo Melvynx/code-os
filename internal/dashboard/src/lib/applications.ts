@@ -1,9 +1,31 @@
 import type { Application } from "@/api/schema"
 
-const PRIMARY_ROLES = new Set(["app", "dashboard", "dev", "frontend", "next", "start", "start-all", "ui", "vite", "web"])
+const PRIMARY_ROLES = new Set([
+  "app",
+  "dashboard",
+  "dev",
+  "frontend",
+  "next",
+  "start",
+  "start-all",
+  "ui",
+  "vite",
+  "web",
+])
 const SUPPORTING_ROLES = new Set([
-  "convex", "hatchet-tunnel", "hatchet-worker", "jobs", "minio", "postgres", "proxy",
-  "qstash", "redis", "static", "sync", "tunnel", "worker",
+  "convex",
+  "hatchet-tunnel",
+  "hatchet-worker",
+  "jobs",
+  "minio",
+  "postgres",
+  "proxy",
+  "qstash",
+  "redis",
+  "static",
+  "sync",
+  "tunnel",
+  "worker",
 ])
 const ROLE_LABELS: Record<string, string> = {
   "start-all": "Start",
@@ -89,6 +111,10 @@ export function featuredApplications(applications: Application[]) {
   return sortApplications(applications.filter(isFeaturedApplication))
 }
 
+export function runningApplications(applications: Application[]) {
+  return applications.filter((application) => application.state === "running")
+}
+
 export function applicationMemory(application: Pick<Application, "memoryBytes" | "residentMemoryBytes">) {
   return application.residentMemoryBytes || application.memoryBytes
 }
@@ -135,6 +161,7 @@ export function safeHttpUrl(value: string | undefined) {
 
 function applicationRank(application: Application) {
   const running = application.state === "running"
+  if (running && application.healthy === false) return -1
   if (running && isFeaturedApplication(application)) return 0
   if (running && application.port > 0) return 1
   if (running) return 2
@@ -145,4 +172,8 @@ function applicationRank(application: Application) {
 function hostnameOf(value: string | undefined) {
   const href = safeHttpUrl(value)
   return href ? new URL(href).hostname : ""
+}
+
+export function hasApplicationIssue(app: Application) {
+  return app.state === "failed" || (app.state === "running" && app.healthy === false)
 }

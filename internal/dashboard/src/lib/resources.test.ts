@@ -51,8 +51,8 @@ describe("resource charts", () => {
   })
 
   it("formats memory ticks compactly", () => {
-    expect(formatMemoryAxis(2_147_483_648)).toBe("2.0 GB")
-    expect(formatMemoryAxis(209_715_200)).toBe("200 MB")
+    expect(formatMemoryAxis(2_147_483_648)).toBe("2.0 GiB")
+    expect(formatMemoryAxis(209_715_200)).toBe("200 MiB")
   })
 
   it("groups same-name series and sums overlapping samples", () => {

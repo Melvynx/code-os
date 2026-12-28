@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/melvynx/code-os/internal/config"
+	"github.com/melvynx/code-os/internal/portly"
 )
 
 type authFixture struct {
@@ -283,6 +284,45 @@ func TestProcessMutationRequiresSameOriginAndKnownTarget(t *testing.T) {
 	server.terminateAgent(unknownResponse, unknown)
 	if unknownResponse.Code != http.StatusConflict {
 		t.Fatalf("unknown agent termination = %d, want 409", unknownResponse.Code)
+	}
+}
+
+func TestStopAllApplicationsRequiresSameOriginAndRunsPortly(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	logPath := filepath.Join(directory, "arguments")
+	binary := filepath.Join(directory, "portly")
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\necho '{\"projects\":[]}'\n", logPath)
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	server := HTTPServer{Service: &Service{Portly: portly.Client{Binary: binary}}}
+
+	crossOrigin := httptest.NewRequest(http.MethodPost, "https://code-os.example/api/applications/stop-all", nil)
+	crossOrigin.Host = "code-os.example"
+	crossOrigin.Header.Set("Origin", "https://attacker.example")
+	crossOrigin.Header.Set("X-Forwarded-Proto", "https")
+	crossOriginResponse := httptest.NewRecorder()
+	server.stopAllApplications(crossOriginResponse, crossOrigin)
+	if crossOriginResponse.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin stop-all = %d, want 403", crossOriginResponse.Code)
+	}
+
+	allowed := httptest.NewRequest(http.MethodPost, "https://code-os.example/api/applications/stop-all", nil)
+	allowed.Host = "code-os.example"
+	allowed.Header.Set("Origin", "https://code-os.example")
+	allowed.Header.Set("X-Forwarded-Proto", "https")
+	allowedResponse := httptest.NewRecorder()
+	server.stopAllApplications(allowedResponse, allowed)
+	if allowedResponse.Code != http.StatusOK {
+		t.Fatalf("stop-all = %d %s, want 200", allowedResponse.Code, allowedResponse.Body.String())
+	}
+	arguments, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(arguments), "stop --all --json") {
+		t.Fatalf("arguments = %q", arguments)
 	}
 }
 

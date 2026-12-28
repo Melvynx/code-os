@@ -44,6 +44,7 @@ type Project struct {
 }
 
 type Application struct {
+	StartedAt           string  `json:"-"`
 	ID                  string  `json:"id"`
 	ProjectID           string  `json:"projectId"`
 	ProjectName         string  `json:"projectName"`

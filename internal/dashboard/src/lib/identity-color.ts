@@ -30,10 +30,11 @@ export function uniqueIdentityColor(key: string, peers: string[]) {
   for (const peer of ordered) {
     if (assigned.has(peer)) continue
     const taken = new Set(assigned.values())
-    const start = IDENTITY_COLORS.indexOf(identityColor(peer) as typeof IDENTITY_COLORS[number])
+    const start = IDENTITY_COLORS.indexOf(identityColor(peer) as (typeof IDENTITY_COLORS)[number])
     let color = IDENTITY_COLORS[(start + IDENTITY_COLORS.length) % IDENTITY_COLORS.length] ?? IDENTITY_COLORS[0]
     for (let offset = 0; offset < IDENTITY_COLORS.length; offset++) {
-      const candidate = IDENTITY_COLORS[(start + offset + IDENTITY_COLORS.length) % IDENTITY_COLORS.length] ?? IDENTITY_COLORS[0]
+      const candidate =
+        IDENTITY_COLORS[(start + offset + IDENTITY_COLORS.length) % IDENTITY_COLORS.length] ?? IDENTITY_COLORS[0]
       if (!taken.has(candidate)) {
         color = candidate
         break
@@ -45,11 +46,11 @@ export function uniqueIdentityColor(key: string, peers: string[]) {
 }
 
 export function identityColorSurface(color: string) {
-  return `color-mix(in oklch, ${color} 22%, #161616)`
+  return `color-mix(in oklch, ${color} 22%, var(--card))`
 }
 
 export function identityColorBorder(color: string) {
-  return `color-mix(in oklch, ${color} 42%, #2a2a2a)`
+  return `color-mix(in oklch, ${color} 42%, var(--muted))`
 }
 
 export function applicationColorKey(application: { projectName: string; name: string }) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { stopApplication, terminateAgent } from "./client"
+import { stopAllApplications, stopApplication, terminateAgent } from "./client"
 
 const emptySnapshot = {
   generatedAt: "2026-08-31T12:00:00Z",
@@ -23,6 +23,20 @@ describe("process controls API", () => {
 
     await expect(stopApplication("srv_safe/id")).resolves.toEqual(emptySnapshot)
     expect(fetchMock).toHaveBeenCalledWith("/api/applications/srv_safe%2Fid/stop", expect.objectContaining({
+      method: "POST",
+      credentials: "same-origin",
+    }))
+  })
+
+  it("stops every Portly server through the same-origin API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(emptySnapshot), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(stopAllApplications()).resolves.toEqual(emptySnapshot)
+    expect(fetchMock).toHaveBeenCalledWith("/api/applications/stop-all", expect.objectContaining({
       method: "POST",
       credentials: "same-origin",
     }))

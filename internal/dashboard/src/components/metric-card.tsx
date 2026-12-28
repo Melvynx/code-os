@@ -13,7 +13,7 @@ export function MetricCard({ icon: Icon, label, value, hint }: MetricCardProps) 
   return (
     <Card className="transition-colors hover:ring-foreground/20">
       <CardHeader>
-        <CardDescription className="font-mono text-[10px] uppercase tracking-wider">{label}</CardDescription>
+        <CardDescription className="font-mono text-xs uppercase tracking-wider">{label}</CardDescription>
         <CardTitle className="font-mono text-3xl tabular-nums">{value}</CardTitle>
         <CardDescription>{hint}</CardDescription>
         <CardAction>

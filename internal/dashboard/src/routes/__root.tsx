@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/page-state"
 import { SearchProvider } from "@/contexts/search-context"
 
 export const Route = createRootRoute({
+  validateSearch: (search): { q?: string } => ({ q: typeof search.q === "string" && search.q ? search.q : undefined }),
   component: RootLayout,
   notFoundComponent: () => (
     <EmptyState title="Page not found" description="This command center section does not exist." />
@@ -14,7 +15,9 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <SearchProvider>
-      <AppShell><Outlet /></AppShell>
+      <AppShell>
+        <Outlet />
+      </AppShell>
     </SearchProvider>
   )
 }
